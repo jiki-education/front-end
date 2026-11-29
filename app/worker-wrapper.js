@@ -10,6 +10,7 @@ import openNextWorker from "./.open-next/worker.js";
 import { AUTHENTICATION_COOKIE_NAME } from "./lib/auth/cookie-config";
 import { generateCacheKey } from "./lib/cache/cache-key-generator";
 import { isCacheableRoute, shouldCacheResponse } from "./lib/cache/cacheable-routes";
+import { isFlightRequest } from "./lib/cache/flight-requests";
 import { redirectToCorrectLocale } from "./lib/i18n/localeRedirect";
 
 // CRITICAL: Re-export Durable Objects or deployment will fail
@@ -32,6 +33,18 @@ const worker = {
       return localeRedirect;
     }
 
+    // Next's client router fetches flight data from the page's own URL. Next
+    // removes the flight headers before middleware runs, so the middleware treats
+    // these requests as documents and marks them public on a cacheable route.
+    // This wrapper sees the original headers, so it keeps every flight response
+    // out of shared caches and out of the edge cache below.
+    if (isFlightRequest(request.headers)) {
+      const response = await openNextWorker.fetch(request, env, ctx);
+      const uncached = new Response(response.body, response);
+      uncached.headers.set("Cache-Control", "private, no-store");
+      return uncached;
+    }
+
     // Get deploy ID and environment first
     const deployId = env.DEPLOY_ID;
     const isProduction = env.ENVIRONMENT === "production";
@@ -43,11 +56,9 @@ const worker = {
     // - No deploy ID (prevents caching without versioning)
     // - User is authenticated
     // - Route is not cacheable
-    // - RSC request (client-side navigation)
     //
     // Note: Static assets (_next/*, /static/*, favicon) already cached by OpenNext
-    const isRscRequest = request.headers.has("rsc");
-    if (!isProduction || !deployId || authenticated || !isCacheableRoute(pathname) || isRscRequest) {
+    if (!isProduction || !deployId || authenticated || !isCacheableRoute(pathname)) {
       return openNextWorker.fetch(request, env, ctx);
     }
 
@@ -56,7 +67,7 @@ const worker = {
     // - Has deploy ID
     // - Unauthenticated user
     // - Cacheable route
-    // - HTML request (not RSC)
+    // - Document request (not flight)
     try {
       const cache = await caches.open(CACHE_NAME);
       const cacheKey = generateCacheKey(request, deployId);

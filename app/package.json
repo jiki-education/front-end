@@ -43,6 +43,7 @@
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:debug": "playwright test --debug",
     "test:e2e:report": "playwright show-report playwright-report",
+    "test:production": "playwright test --config playwright.production.config.ts",
     "test:all": "pnpm test && pnpm test:e2e",
     "lint": "eslint",
     "lint:css": "stylelint \"**/*.css\"",
