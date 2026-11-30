@@ -7,7 +7,6 @@ import { PATHNAME_HEADER, URL_LOCALE_HEADER, isSupportedLocale } from "./lib/i18
 import { resolveLocaleRouting } from "./lib/i18n/localeRouting";
 import { redirectToCorrectLocale } from "./lib/i18n/localeRedirect";
 import { isCacheableRoute } from "./lib/cache/cacheable-routes";
-import { setInternalNavigationCookie } from "./lib/middleware/internal-navigation";
 
 function setCSP(response: NextResponse): void {
   const isProduction = process.env.NODE_ENV === "production";
@@ -157,7 +156,6 @@ export function middleware(request: NextRequest) {
     response = NextResponse.next({ request: { headers: requestHeaders } });
   }
   setCSP(response);
-  setInternalNavigationCookie(request, response);
 
   //
   // Staging shares the production domain and API but must never be indexed or

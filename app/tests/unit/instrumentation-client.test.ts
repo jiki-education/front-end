@@ -69,3 +69,31 @@ describe("instrumentation-client Sentry ignoreErrors", () => {
     expect(isIgnored("Something in the input stream broke unexpectedly for real", ignoreErrors)).toBe(false);
   });
 });
+
+describe("instrumentation-client onRouterTransitionStart", () => {
+  it("records that a client-side navigation has started", async () => {
+    await jest.isolateModulesAsync(async () => {
+      const { onRouterTransitionStart } = await import("@/instrumentation-client");
+      const { hasClientNavigationStarted } = await import("@/lib/clientNavigation");
+      expect(hasClientNavigationStarted()).toBe(false);
+
+      onRouterTransitionStart("/settings", "push");
+
+      expect(hasClientNavigationStarted()).toBe(true);
+    });
+  });
+
+  it("reports the navigation to Sentry in production", async () => {
+    const originalNodeEnv = process.env.NODE_ENV;
+    Object.defineProperty(process.env, "NODE_ENV", { value: "production", configurable: true });
+    await jest.isolateModulesAsync(async () => {
+      const Sentry = await import("@sentry/nextjs");
+      const { onRouterTransitionStart } = await import("@/instrumentation-client");
+
+      onRouterTransitionStart("/settings", "push");
+
+      expect(Sentry.captureRouterTransitionStart).toHaveBeenCalledWith("/settings", "push");
+    });
+    Object.defineProperty(process.env, "NODE_ENV", { value: originalNodeEnv, configurable: true });
+  });
+});
