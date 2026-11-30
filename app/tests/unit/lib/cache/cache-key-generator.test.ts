@@ -1,9 +1,15 @@
-import { generateCacheKey, normalizeSearchParams, isAllowedParam } from "@/lib/cache/cache-key-generator";
+import {
+  generateCacheKey,
+  hasOnlyAllowedParams,
+  normalizeSearchParams,
+  isAllowedParam
+} from "@/lib/cache/cache-key-generator";
 
 describe("cache-key-generator", () => {
   describe("isAllowedParam", () => {
     it("returns true for allowed params", () => {
       expect(isAllowedParam("page")).toBe(true);
+      expect(isAllowedParam("tag")).toBe(true);
       expect(isAllowedParam("criteria")).toBe(true);
     });
 
@@ -20,6 +26,17 @@ describe("cache-key-generator", () => {
       expect(isAllowedParam("fbclid")).toBe(false);
       expect(isAllowedParam("gclid")).toBe(false);
       expect(isAllowedParam("foo")).toBe(false);
+    });
+  });
+
+  describe("hasOnlyAllowedParams", () => {
+    it("returns true with no params or only allowed ones", () => {
+      expect(hasOnlyAllowedParams(new URLSearchParams())).toBe(true);
+      expect(hasOnlyAllowedParams(new URLSearchParams("page=2&tag=billing"))).toBe(true);
+    });
+
+    it("returns false when any param is outside the allowlist", () => {
+      expect(hasOnlyAllowedParams(new URLSearchParams("page=2&utm_source=google"))).toBe(false);
     });
   });
 

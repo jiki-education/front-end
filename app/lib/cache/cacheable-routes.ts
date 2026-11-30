@@ -8,6 +8,12 @@
 import { PUBLIC_PAGES, PUBLIC_SECTIONS, stripLocalePrefix } from "@/lib/i18n/config";
 
 /**
+ * Cache-Control sent to browsers with a public page. Kept short because a
+ * browser's copy, unlike the edge's, is not keyed on the deploy.
+ */
+export const PUBLIC_PAGE_CACHE_CONTROL = "public, max-age=600, s-maxage=600";
+
+/**
  * Check if a route is publicly cacheable at the edge.
  *
  * True for anonymously-viewable public pages (landing, blog, articles, concepts,
@@ -48,6 +54,9 @@ export function isCacheableRoute(pathname: string): boolean {
  * Criteria:
  * - Status 200-299 (success)
  * - Has Cache-Control: public header
+ * - Is an HTML document. Some request headers make Next answer a page URL with
+ *   something else (`x-middleware-prefetch` gets a bare `{}`), and the cache key
+ *   does not include them.
  * - Not already a cache hit
  *
  * @param response - The response to check
@@ -62,6 +71,10 @@ export function shouldCacheResponse(response: Response): boolean {
   // Must have Cache-Control: public header
   const cacheControl = response.headers.get("Cache-Control");
   if (!cacheControl || !cacheControl.includes("public")) {
+    return false;
+  }
+
+  if (!response.headers.get("Content-Type")?.startsWith("text/html")) {
     return false;
   }
 

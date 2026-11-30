@@ -6,7 +6,7 @@ import { isStaging } from "./lib/env";
 import { PATHNAME_HEADER, URL_LOCALE_HEADER, isSupportedLocale } from "./lib/i18n/config";
 import { resolveLocaleRouting } from "./lib/i18n/localeRouting";
 import { redirectToCorrectLocale } from "./lib/i18n/localeRedirect";
-import { isCacheableRoute } from "./lib/cache/cacheable-routes";
+import { PUBLIC_PAGE_CACHE_CONTROL, isCacheableRoute } from "./lib/cache/cacheable-routes";
 import { setInternalNavigationCookie } from "./lib/middleware/internal-navigation";
 
 function setCSP(response: NextResponse): void {
@@ -194,7 +194,7 @@ export function middleware(request: NextRequest) {
   } else if (isRscRequest) {
     response.headers.set("Cache-Control", "private, no-store");
   } else if (!isAuthenticated && isCacheableRoute(path)) {
-    response.headers.set("Cache-Control", "public, max-age=600, s-maxage=600");
+    response.headers.set("Cache-Control", PUBLIC_PAGE_CACHE_CONTROL);
     response.headers.set("Vary", "Cookie");
   }
 
