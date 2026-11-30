@@ -109,6 +109,7 @@ describe("cacheable-routes", () => {
         const response = new Response("content", {
           status: 200,
           headers: {
+            "Content-Type": "text/html; charset=utf-8",
             "Cache-Control": "public, max-age=3600"
           }
         });
@@ -120,6 +121,7 @@ describe("cacheable-routes", () => {
         const response = new Response("content", {
           status: 201,
           headers: {
+            "Content-Type": "text/html; charset=utf-8",
             "Cache-Control": "public, max-age=3600"
           }
         });
@@ -131,6 +133,7 @@ describe("cacheable-routes", () => {
         const response = new Response("content", {
           status: 200,
           headers: {
+            "Content-Type": "text/html; charset=utf-8",
             "Cache-Control": "public, max-age=3600, s-maxage=7200"
           }
         });
@@ -144,6 +147,7 @@ describe("cacheable-routes", () => {
         const response = new Response("error", {
           status: 404,
           headers: {
+            "Content-Type": "text/html; charset=utf-8",
             "Cache-Control": "public, max-age=3600"
           }
         });
@@ -155,6 +159,7 @@ describe("cacheable-routes", () => {
         const response = new Response("error", {
           status: 500,
           headers: {
+            "Content-Type": "text/html; charset=utf-8",
             "Cache-Control": "public, max-age=3600"
           }
         });
@@ -166,6 +171,19 @@ describe("cacheable-routes", () => {
         const response = new Response("", {
           status: 301,
           headers: {
+            "Content-Type": "text/html; charset=utf-8",
+            "Cache-Control": "public, max-age=3600"
+          }
+        });
+
+        expect(shouldCacheResponse(response)).toBe(false);
+      });
+
+      it.each(["text/x-component", "application/json"])("returns false for content type %s", (contentType) => {
+        const response = new Response("content", {
+          status: 200,
+          headers: {
+            "Content-Type": contentType,
             "Cache-Control": "public, max-age=3600"
           }
         });
@@ -176,7 +194,7 @@ describe("cacheable-routes", () => {
       it("returns false when Cache-Control is missing", () => {
         const response = new Response("content", {
           status: 200,
-          headers: {}
+          headers: { "Content-Type": "text/html; charset=utf-8" }
         });
 
         expect(shouldCacheResponse(response)).toBe(false);
@@ -186,6 +204,7 @@ describe("cacheable-routes", () => {
         const response = new Response("content", {
           status: 200,
           headers: {
+            "Content-Type": "text/html; charset=utf-8",
             "Cache-Control": "private, max-age=3600"
           }
         });
@@ -197,6 +216,7 @@ describe("cacheable-routes", () => {
         const response = new Response("content", {
           status: 200,
           headers: {
+            "Content-Type": "text/html; charset=utf-8",
             "Cache-Control": "no-cache"
           }
         });
@@ -208,6 +228,7 @@ describe("cacheable-routes", () => {
         const response = new Response("content", {
           status: 200,
           headers: {
+            "Content-Type": "text/html; charset=utf-8",
             "Cache-Control": "public, max-age=3600",
             "X-Cache": "HIT"
           }
@@ -220,6 +241,7 @@ describe("cacheable-routes", () => {
         const response = new Response("content", {
           status: 200,
           headers: {
+            "Content-Type": "text/html; charset=utf-8",
             "Cache-Control": "public, max-age=3600",
             "X-Cache": "MISS"
           }
@@ -232,6 +254,7 @@ describe("cacheable-routes", () => {
         const response = new Response("", {
           status: 100,
           headers: {
+            "Content-Type": "text/html; charset=utf-8",
             "Cache-Control": "public, max-age=3600"
           }
         });
