@@ -61,14 +61,15 @@ describe("worker-wrapper edge cache", () => {
     expect([...stored.values()].flatMap((response) => response.headers.getSetCookie())).toEqual([]);
   });
 
-  it("keeps the edge copy for a day but sends browsers the short Cache-Control on a hit and a miss", async () => {
+  it("stores the page with its own Cache-Control, and sends that on a hit and a miss", async () => {
     const miss = await visit("/blog");
     const hit = await visit("/blog");
 
-    expect([...stored.values()][0].headers.get("Cache-Control")).toBe("public, max-age=86400");
+    expect([...stored.values()][0].headers.get("Cache-Control")).toBe(LIVE_CACHE_CONTROL);
     expect(miss.headers.get("Cache-Control")).toBe(LIVE_CACHE_CONTROL);
     expect(hit.headers.get("Cache-Control")).toBe(LIVE_CACHE_CONTROL);
-    expect(hit.headers.get("Age")).toBeNull();
+    // So that browsers count the time already spent at the edge.
+    expect(hit.headers.get("Age")).toBe("60");
     expect(hit.headers.get("Vary")).toBe("Cookie");
   });
 
@@ -176,7 +177,7 @@ function fakeCache() {
   return {
     match: (key: string) => {
       const response = stored.get(key)?.clone();
-      response?.headers.set("Age", "5000");
+      response?.headers.set("Age", "60");
       return Promise.resolve(response);
     },
     put: (key: string, response: Response) => {

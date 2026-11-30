@@ -9,7 +9,7 @@
 import openNextWorker from "./.open-next/worker.js";
 import { AUTHENTICATION_COOKIE_NAME } from "./lib/auth/cookie-config";
 import { generateCacheKey, hasOnlyAllowedParams } from "./lib/cache/cache-key-generator";
-import { PUBLIC_PAGE_CACHE_CONTROL, isCacheableRoute, shouldCacheResponse } from "./lib/cache/cacheable-routes";
+import { isCacheableRoute, shouldCacheResponse } from "./lib/cache/cacheable-routes";
 import { redirectToCorrectLocale } from "./lib/i18n/localeRedirect";
 
 // CRITICAL: Re-export Durable Objects or deployment will fail
@@ -17,7 +17,6 @@ import { redirectToCorrectLocale } from "./lib/i18n/localeRedirect";
 export { DOQueueHandler, DOShardedTagCache, BucketCachePurge } from "./.open-next/worker.js";
 
 const CACHE_NAME = "jiki-edge-cache";
-const CACHE_TTL = 86400;
 
 const worker = {
   async fetch(request, env, ctx) {
@@ -74,10 +73,6 @@ const worker = {
       if (response) {
         // Cache hit - return cached response
         const cachedResponse = new Response(response.body, response);
-        // The stored Cache-Control and Age describe the edge's day-long copy. Send
-        // browsers the same headers as a miss.
-        cachedResponse.headers.set("Cache-Control", PUBLIC_PAGE_CACHE_CONTROL);
-        cachedResponse.headers.delete("Age");
         cachedResponse.headers.set("X-Cache", "HIT");
         cachedResponse.headers.set("X-Deploy-ID", deployId);
         cachedResponse.headers.set("X-CACHE-KEY", cacheKey);
@@ -90,9 +85,6 @@ const worker = {
       // Cache response if it meets cacheability criteria
       if (hasOnlyAllowedParams(searchParams) && shouldCacheResponse(response)) {
         const responseToCache = new Response(response.clone().body, response);
-        // Override Cache-Control for Worker cache (1 day) while keeping response headers as-is (1 hour)
-        // Because we use DEPLOY_ID as a key we can have longer caches safely.
-        responseToCache.headers.set("Cache-Control", `public, max-age=${CACHE_TTL}`);
         // Cookies belong to the visitor who caused this render, and the Cache API
         // refuses to store a response that has any. Middleware sets the
         // internal-nav cookie on every page, so without this nothing is stored.

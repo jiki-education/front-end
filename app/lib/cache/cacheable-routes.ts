@@ -8,12 +8,6 @@
 import { PUBLIC_PAGES, PUBLIC_SECTIONS, stripLocalePrefix } from "@/lib/i18n/config";
 
 /**
- * Cache-Control sent to browsers with a public page. Kept short because a
- * browser's copy, unlike the edge's, is not keyed on the deploy.
- */
-export const PUBLIC_PAGE_CACHE_CONTROL = "public, max-age=600, s-maxage=600";
-
-/**
  * Check if a route is publicly cacheable at the edge.
  *
  * True for anonymously-viewable public pages (landing, blog, articles, concepts,

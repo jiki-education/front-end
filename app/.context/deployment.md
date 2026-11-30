@@ -226,7 +226,7 @@ Custom Worker wrapper (`worker-wrapper.js`) implements Cloudflare Cache API for 
 
 1. Worker wrapper intercepts requests before OpenNext worker
 2. Checks if route is cacheable and user is unauthenticated
-3. Returns cached response if available (cache hit), with the same `Cache-Control` a miss sends
+3. Returns cached response if available (cache hit), with the `Cache-Control` it was stored with
 4. On cache miss, delegates to OpenNext and caches the response without its `Set-Cookie` headers.
    The visitor who caused the render still receives them.
 
@@ -237,15 +237,16 @@ own render is not stored, because Next embeds the full query string in the HTML.
 and RSC requests skip the cache.
 
 **Writing a cacheable page**: its HTML goes to every logged-out visitor with the same cache key,
-for up to a day. Anything that varies by visitor (cookies, country, prices, referer) has to be
+until the entry expires. Anything that varies by visitor (cookies, country, prices, referer) has to be
 loaded in the browser, and any query param read on the server has to be added to
 `ALLOWED_PARAMS`. Content published to R2 without a deploy (translations) reaches a stored page
-when its entry expires or at the next deploy.
+when its entry expires (about 10 minutes) or at the next deploy. A browser may keep its own copy
+for up to 10 minutes as well, less any time given in the `Age` header.
 
 **Cache Strategy**:
 
-- **Worker Cache API TTL**: 1 day (86400 seconds) - includes deploy ID for auto-invalidation
-- **Cache-Control Headers**: 10 minutes (600 seconds) - for CDN/zone cache without deploy ID awareness
+- **TTL**: the page's own `Cache-Control`, set in `middleware.ts` to 10 minutes (600 seconds). It
+  applies to the stored copy and to browsers.
 - **Cached Routes** (unauthenticated only):
   - Landing page (`/`)
   - Blog routes (`/blog`, `/blog/*`, `/[locale]/blog/*`)
@@ -268,7 +269,7 @@ when its entry expires or at the next deploy.
 
 **Cache Invalidation**:
 
-- Worker Cache: Automatic on deployment (deploy ID in cache key) + 1 day TTL
+- Worker Cache: Automatic on deployment (deploy ID in cache key) + 10 minute TTL
 - CDN/Zone Cache: 10 minutes TTL (no deploy ID awareness)
 - Production-only (cache disabled in development/preview)
 
