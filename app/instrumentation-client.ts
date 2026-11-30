@@ -3,6 +3,7 @@
 // https://docs.sentry.io/platforms/javascript/guides/nextjs/
 
 import * as Sentry from "@sentry/nextjs";
+import { markClientNavigationStarted } from "@/lib/clientNavigation";
 
 if (process.env.NODE_ENV === "production") {
   Sentry.init({
@@ -200,5 +201,11 @@ if (process.env.NODE_ENV === "production") {
   });
 }
 
-export const onRouterTransitionStart =
-  process.env.NODE_ENV === "production" ? Sentry.captureRouterTransitionStart : () => {};
+// Next calls this at the start of every client-side navigation, before it renders
+// the destination's loading screen.
+export function onRouterTransitionStart(href: string, navigationType: string) {
+  markClientNavigationStarted();
+  if (process.env.NODE_ENV === "production") {
+    Sentry.captureRouterTransitionStart(href, navigationType);
+  }
+}

@@ -86,8 +86,7 @@ const worker = {
       if (hasOnlyAllowedParams(searchParams) && shouldCacheResponse(response)) {
         const responseToCache = new Response(response.clone().body, response);
         // Cookies belong to the visitor who caused this render, and the Cache API
-        // refuses to store a response that has any. Middleware sets the
-        // internal-nav cookie on every page, so without this nothing is stored.
+        // refuses to store a response that has any.
         responseToCache.headers.delete("Set-Cookie");
         ctx.waitUntil(cache.put(cacheKey, responseToCache));
       }

@@ -1,10 +1,20 @@
-import { cookies } from "next/headers";
+"use client";
+
 import LoadingJiki from "@/components/ui/LoadingJiki";
-import { INTERNAL_NAV_COOKIE } from "@/lib/middleware/internal-navigation";
+import { hasClientNavigationStarted } from "@/lib/clientNavigation";
+import { useState } from "react";
 
-export default async function Loading() {
-  const cookieStore = await cookies();
-  const isInternalNavigation = cookieStore.has(INTERNAL_NAV_COOKIE);
+/**
+ * On arrival, shows at once so that it follows on from the auth check's loading
+ * screen. On a client-side navigation it is held back, so that a quick page
+ * change doesn't flash it.
+ *
+ * The browser decides this each time the screen mounts, because the router keeps
+ * the first loading UI it was sent and reuses it for later clicks. It is read
+ * once per mount so that a click can't hide a screen that is already showing.
+ */
+export default function Loading() {
+  const [delayed] = useState(hasClientNavigationStarted);
 
-  return <LoadingJiki delayed={isInternalNavigation} />;
+  return <LoadingJiki delayed={delayed} />;
 }

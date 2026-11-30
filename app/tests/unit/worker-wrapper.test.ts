@@ -12,7 +12,7 @@ jest.mock("../../.open-next/worker.js", () => ({ __esModule: true, default: { fe
 const render: jest.Mock = jest.requireMock("../../.open-next/worker.js").default.fetch;
 const env = { ENVIRONMENT: "production", DEPLOY_ID: "abc1234" };
 const LIVE_CACHE_CONTROL = "public, max-age=600, s-maxage=600";
-const CLEAR_NAV_COOKIE = "internal-nav=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT";
+const PAGE_COOKIE = "page=1; Path=/";
 
 let stored: Map<string, Response>;
 let renders: number;
@@ -48,14 +48,12 @@ describe("worker-wrapper edge cache", () => {
   });
 
   it("sends cookies to the visitor who caused the render and to nobody else", async () => {
-    render.mockImplementation(() =>
-      Promise.resolve(page(undefined, { cookies: [CLEAR_NAV_COOKIE, "visitor=1; Path=/"] }))
-    );
+    render.mockImplementation(() => Promise.resolve(page(undefined, { cookies: [PAGE_COOKIE, "visitor=1; Path=/"] })));
 
     const miss = await visit("/blog");
     const hit = await visit("/blog");
 
-    expect(miss.headers.getSetCookie()).toEqual([CLEAR_NAV_COOKIE, "visitor=1; Path=/"]);
+    expect(miss.headers.getSetCookie()).toEqual([PAGE_COOKIE, "visitor=1; Path=/"]);
     expect(hit.headers.get("X-Cache")).toBe("HIT");
     expect(hit.headers.getSetCookie()).toEqual([]);
     expect([...stored.values()].flatMap((response) => response.headers.getSetCookie())).toEqual([]);
@@ -155,7 +153,7 @@ async function visit(path: string, init: RequestInit = {}, workerEnv = env): Pro
 function page(
   request?: Request,
   {
-    cookies = [CLEAR_NAV_COOKIE],
+    cookies = [PAGE_COOKIE],
     contentType = "text/html; charset=utf-8"
   }: { cookies?: string[]; contentType?: string | null } = {}
 ): Response {

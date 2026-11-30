@@ -48,6 +48,17 @@ describe("middleware staging behaviour", () => {
   });
 });
 
+describe("middleware cookies", () => {
+  // A cookie on a public page would belong to whichever visitor caused its render.
+  it.each([undefined, "https://jiki.io/blog"])("sets none when the Referer is %s", (referer) => {
+    mockIsStaging.mockReturnValue(false);
+
+    const res = middleware(requestFor("/", referer ? { referer } : undefined));
+
+    expect(res.headers.getSetCookie()).toEqual([]);
+  });
+});
+
 describe("middleware RSC cache headers", () => {
   afterEach(() => {
     jest.clearAllMocks();
