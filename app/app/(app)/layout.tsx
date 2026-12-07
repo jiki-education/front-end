@@ -1,5 +1,4 @@
 import { ClientAuthGuard } from "../../components/layout/auth/internal/ClientAuthGuard";
-import { TranslatathonBanner } from "@/components/i18n/TranslatathonBanner";
 import { CheckoutReturnHandler } from "@/components/checkout/CheckoutReturnHandler";
 import { AppModalRegistrar } from "@/lib/modal/AppModalRegistrar";
 
@@ -33,7 +32,6 @@ export default function AppLayout({
   return (
     <ClientAuthGuard>
       <AppModalRegistrar />
-      <TranslatathonBanner />
       {children}
       <CheckoutReturnHandler />
     </ClientAuthGuard>
