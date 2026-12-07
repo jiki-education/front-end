@@ -20,6 +20,9 @@ Sentry.init({
   beforeSend(event) {
     const frames = event.exception?.values?.[0]?.stacktrace?.frames;
     if (!frames || frames.length === 0) return event;
+    // `wrangler dev` runs a production build on a developer's machine, so local
+    // runs would otherwise report as production (JIKI-FRONT-END-60, -61).
+    if (frames.some((f) => (f.filename ?? "").includes("/.wrangler/tmp/"))) return null;
     const isExtensionFrame = (url: string) =>
       url.startsWith("chrome-extension://") ||
       url.startsWith("moz-extension://") ||
