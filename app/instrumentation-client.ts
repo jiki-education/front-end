@@ -41,6 +41,8 @@ if (process.env.NODE_ENV === "production") {
       // stacks are 100% react-dom internals with no app frames.
       /Failed to execute 'removeChild' on 'Node'/,
       /Failed to execute 'insertBefore' on 'Node'/,
+      // JIKI-FRONT-END-67 (Firefox wording of the removeChild failure).
+      "Node.removeChild: The node to be removed is not a child of this node",
 
       // The RSC flight stream was cut mid-read: the user navigated away, closed
       // the tab, or dropped network during a soft navigation.
@@ -59,6 +61,8 @@ if (process.env.NODE_ENV === "production") {
       /^Failed to fetch$/,
       // JIKI-FRONT-END-9 (Firefox wording of the same failure, 40 events / 40 users).
       /^NetworkError when attempting to fetch resource\.$/,
+      // JIKI-FRONT-END-41 (Chromium wording when a response body stream drops).
+      /^network error$/,
 
       // A browser extension / password manager patches the WebAuthn API and tries to
       // redefine a non-configurable property. Origin is <anonymous code>, not ours.
@@ -81,6 +85,23 @@ if (process.env.NODE_ENV === "production") {
       // Autoplay being denied by the browser is expected behaviour, not a bug.
       /play method is not allowed by the user agent/,
 
+      // The browser can't play the video format (for example a Windows install
+      // without the media codecs). It has no stack, and a broken video would fail
+      // for every viewer, not one browser. JIKI-FRONT-END-5G.
+      /^The media resource indicated by the src attribute or assigned media provider object was not suitable\.$/,
+
+      // The browser refused Video.js's double-tap fullscreen request.
+      // JIKI-FRONT-END-5Y, JIKI-FRONT-END-5Z.
+      /^Permissions check failed$/,
+
+      // Host objects injected by in-app browsers and extensions: HarmonyOS
+      // ArkWeb (JIKI-FRONT-END-69), DuckDuckGo's macOS bridge (JIKI-FRONT-END-5V)
+      // and the Talisman wallet extension (JIKI-FRONT-END-56). None of these
+      // names appear in our code.
+      "ArkWebPageSceneReady",
+      "WKWebView API client did not respond to this postMessage",
+      "Talisman extension has not been configured yet",
+
       // media-chrome touching an extension-injected cross-origin stylesheet.
       /Not allowed to access cross-origin stylesheet/,
 
@@ -97,6 +118,12 @@ if (process.env.NODE_ENV === "production") {
       "ResizeObserver loop completed with undelivered notifications."
     ],
     beforeSend(event) {
+      // Other sites that proxy or mirror our build report into our project
+      // (JIKI-FRONT-END-5P came from vexel.cc). Their errors aren't ours to fix.
+      if (isForeignPage(event.request?.url)) {
+        return null;
+      }
+
       const exception = event.exception?.values?.[0];
       // Opaque DOM resource-load rejections. A failed <img>/<audio>/<video> load
       // (or a media player that wraps loading in a promise) rejects with a raw
@@ -127,9 +154,14 @@ if (process.env.NODE_ENV === "production") {
       // Wallet extensions (MetaMask et al) reject with a plain object rather than
       // an Error, so the event has no exception stack; the extension's own stack
       // and error code only exist inside the serialized rejection reason.
-      const serialized = event.extra?.__serialized__ as { code?: number; message?: string; stack?: string } | undefined;
+      const serialized = event.extra?.__serialized__ as
+        | { code?: number; message?: string; stack?: string; status?: number }
+        | undefined;
       if (
         serialized?.code === 4900 ||
+        // An injected script on Edge for iOS rejects with this plain object
+        // (JIKI-FRONT-END-5T). Our API client only rejects with Error subclasses.
+        (serialized?.message === "Failed to send the request" && serialized.status === 0) ||
         (serialized?.message?.includes("provider is disconnected from all chains") ?? false) ||
         (serialized?.stack?.includes("chrome-extension://") ?? false)
       ) {
@@ -146,7 +178,22 @@ if (process.env.NODE_ENV === "production") {
       // must be an any-frame check, and the Google Search iOS in-app browser
       // injects a page-inspection script (at the document's own URL, so it looks
       // like an app frame) that recurses to stack overflow.
-      const INJECTED_FILE_PATTERNS = [/\/frame_ant\/frame_ant\.js/, /injectScriptAdjust\.js/, /\bactiveContent\.js/];
+      // The bare names below are extension scripts (Sentry shows them as
+      // app:///name). Our own frames are always full /_next/ URLs, so the
+      // anchored patterns can't match them:
+      // - executors/<n>.js and libs/requests.js wrap fetch and XHR and throw on
+      //   every Mux video chunk (JIKI-FRONT-END-4N, -5W, -5J, -5K, -5M, -5N, -5Q).
+      // - content/popups-script.js is the Stands popup blocker (JIKI-FRONT-END-5S).
+      // - page-script.js is KDE Plasma Browser Integration (JIKI-FRONT-END-68).
+      const INJECTED_FILE_PATTERNS = [
+        /\/frame_ant\/frame_ant\.js/,
+        /injectScriptAdjust\.js/,
+        /\bactiveContent\.js/,
+        /^(?:app:\/\/\/)?executors\/\d+\.js$/,
+        /^(?:app:\/\/\/)?libs\/requests\.js$/,
+        /^(?:app:\/\/\/)?content\/popups-script\.js$/,
+        /^(?:app:\/\/\/)?page-script\.js$/
+      ];
       const INJECTED_FUNCTIONS = new Set(["findTopmostVisibleElement", "checkForImage", "isOpaqueElement"]);
       if (
         frames.some(
@@ -202,3 +249,13 @@ if (process.env.NODE_ENV === "production") {
 
 export const onRouterTransitionStart =
   process.env.NODE_ENV === "production" ? Sentry.captureRouterTransitionStart : () => {};
+
+function isForeignPage(url: string | undefined): boolean {
+  if (!url) return false;
+  try {
+    const { hostname } = new URL(url);
+    return hostname !== "jiki.io" && !hostname.endsWith(".jiki.io");
+  } catch {
+    return false;
+  }
+}
