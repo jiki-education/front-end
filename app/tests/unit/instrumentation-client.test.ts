@@ -10,7 +10,10 @@ interface TestEvent {
   exception?: { values?: { type?: string; value?: string; stacktrace?: { frames?: { filename?: string }[] } }[] };
   extra?: Record<string, unknown>;
 }
-interface InitOptions { ignoreErrors?: IgnoreMatcher[]; beforeSend?: (event: TestEvent) => TestEvent | null }
+interface InitOptions {
+  ignoreErrors?: IgnoreMatcher[];
+  beforeSend?: (event: TestEvent) => TestEvent | null;
+}
 
 const capturedInit: { options?: InitOptions } = {};
 
