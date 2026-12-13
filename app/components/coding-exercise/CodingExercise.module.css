@@ -48,6 +48,8 @@
     width: 8px;
     background: var(--color-gray-50);
     cursor: col-resize;
+    /* Stops the browser treating a finger drag on the handle as a scroll or zoom. */
+    touch-action: none;
     z-index: var(--z-index-resizer);
     transform: translateX(-50%);
     transition: background 0.2s;
@@ -106,6 +108,7 @@
     height: 8px;
     background: var(--color-gray-50);
     cursor: row-resize;
+    touch-action: none;
     z-index: var(--z-index-resizer);
     transition: background 0.2s;
 }
