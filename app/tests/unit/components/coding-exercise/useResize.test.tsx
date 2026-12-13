@@ -7,7 +7,7 @@ import { act, renderHook } from "@testing-library/react";
 // deliberately does not mirror under RTL (the container is pinned to
 // `direction: ltr`), so the editor stays left and the RHS stays right in every
 // locale. These tests wire real DOM nodes to the hook's refs and drive
-// document-level mouse events to assert the math and the physical positioning.
+// document-level pointer events to assert the math and the physical positioning.
 
 // Width 2000 so the LHS_MIN_PIXELS (400) clamp resolves to the 30% floor
 // rather than pinning every drag to a single value.
@@ -40,16 +40,20 @@ function setup(direction: "ltr" | "rtl") {
   return { result, container, divider };
 }
 
-function drag(result: ReturnType<typeof setup>["result"], clientX: number) {
+function drag(
+  result: ReturnType<typeof setup>["result"],
+  clientX: number,
+  endEvent: "pointerup" | "pointercancel" = "pointerup"
+) {
   act(() => {
-    result.current.handleVerticalMouseDown({
+    result.current.handleVerticalPointerDown({
       preventDefault: jest.fn(),
       clientX
-    } as unknown as React.MouseEvent);
+    } as unknown as React.PointerEvent);
   });
   act(() => {
-    document.dispatchEvent(new MouseEvent("mousemove", { clientX }));
-    document.dispatchEvent(new MouseEvent("mouseup"));
+    document.dispatchEvent(new MouseEvent("pointermove", { clientX }));
+    document.dispatchEvent(new MouseEvent(endEvent));
   });
 }
 
@@ -109,5 +113,18 @@ describe("useResizablePanels vertical divider", () => {
     drag(rtl.result, 1000);
     expect(rtl.container.style.gridTemplateColumns).toBe("1fr 1fr");
     expect(rtl.container.style.getPropertyValue("--lhs-width")).toBe("50%");
+  });
+
+  it("ends the drag when the browser cancels the touch", () => {
+    const { result, divider } = setup("ltr");
+
+    drag(result, 1000, "pointercancel");
+    expect(divider.style.left).toBe("50%");
+
+    // Once cancelled, further pointer moves no longer move the divider.
+    act(() => {
+      document.dispatchEvent(new MouseEvent("pointermove", { clientX: 1200 }));
+    });
+    expect(divider.style.left).toBe("50%");
   });
 });

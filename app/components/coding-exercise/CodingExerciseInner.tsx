@@ -12,8 +12,13 @@ import styles from "./CodingExercise.module.css";
 import "../../app/styles/components/ui-components.css";
 
 export default function CodingExerciseInner() {
-  const { containerRef, verticalDividerRef, horizontalDividerRef, handleVerticalMouseDown, handleHorizontalMouseDown } =
-    useResizablePanels();
+  const {
+    containerRef,
+    verticalDividerRef,
+    horizontalDividerRef,
+    handleVerticalPointerDown,
+    handleHorizontalPointerDown
+  } = useResizablePanels();
 
   const orchestrator = useOrchestratorContext();
   const { exerciseTitle, context, isSpotlightActive } = useOrchestratorStore(orchestrator);
@@ -42,7 +47,7 @@ export default function CodingExerciseInner() {
 
         <Resizer
           ref={horizontalDividerRef}
-          handleMouseDown={handleHorizontalMouseDown}
+          handlePointerDown={handleHorizontalPointerDown}
           direction="horizontal"
           className={`${styles.horizontalDivider}`}
         />
@@ -51,7 +56,7 @@ export default function CodingExerciseInner() {
 
         <Resizer
           ref={verticalDividerRef}
-          handleMouseDown={handleVerticalMouseDown}
+          handlePointerDown={handleVerticalPointerDown}
           direction="vertical"
           className={`${styles.verticalDivider}`}
         />

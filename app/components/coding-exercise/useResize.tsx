@@ -56,6 +56,22 @@ function setBodyDragStyles(cursor: string, userSelect: string) {
   body.style.userSelect = userSelect;
 }
 
+// Pointer events cover mouse, touch and pen. Touch browsers send no mouse events
+// while a finger drags, so mouse-only listeners left the handles stuck on tablets.
+// `pointercancel` fires if the browser takes over the touch (for example to
+// scroll), and ends the drag in the same way as lifting the finger.
+function addDragListeners(move: (e: PointerEvent) => void, up: () => void) {
+  document.addEventListener("pointermove", move);
+  document.addEventListener("pointerup", up);
+  document.addEventListener("pointercancel", up);
+}
+
+function removeDragListeners(move: (e: PointerEvent) => void, up: () => void) {
+  document.removeEventListener("pointermove", move);
+  document.removeEventListener("pointerup", up);
+  document.removeEventListener("pointercancel", up);
+}
+
 function applyVertical(container: HTMLDivElement, divider: HTMLButtonElement | null, percentage: number) {
   // `percentage` is always the LHS (editor) panel's share, measured from the
   // physical left edge. The exercise split deliberately does not mirror under
@@ -79,8 +95,8 @@ export function useResizablePanels() {
   const isDraggingVertical = useRef(false);
   const isDraggingHorizontal = useRef(false);
   const activeListenersRef = useRef<{
-    vertical?: { move: (e: MouseEvent) => void; up: () => void };
-    horizontal?: { move: (e: MouseEvent) => void; up: () => void };
+    vertical?: { move: (e: PointerEvent) => void; up: () => void };
+    horizontal?: { move: (e: PointerEvent) => void; up: () => void };
   }>({});
 
   // Restore saved panel sizes (or fall back to defaults) on mount
@@ -120,19 +136,17 @@ export function useResizablePanels() {
     return () => {
       const listeners = listenersRef.current;
       if (listeners.vertical) {
-        document.removeEventListener("mousemove", listeners.vertical.move);
-        document.removeEventListener("mouseup", listeners.vertical.up);
+        removeDragListeners(listeners.vertical.move, listeners.vertical.up);
       }
       if (listeners.horizontal) {
-        document.removeEventListener("mousemove", listeners.horizontal.move);
-        document.removeEventListener("mouseup", listeners.horizontal.up);
+        removeDragListeners(listeners.horizontal.move, listeners.horizontal.up);
       }
       // Reset cursor and user selection
       setBodyDragStyles("", "");
     };
   }, []);
 
-  const handleVerticalMouseDown = (e: React.MouseEvent) => {
+  const handleVerticalPointerDown = (e: React.PointerEvent) => {
     e.preventDefault();
     isDraggingVertical.current = true;
     setBodyDragStyles("col-resize", "none");
@@ -142,7 +156,7 @@ export function useResizablePanels() {
 
     let latestPercentage: number | null = null;
 
-    const handleMouseMove = (moveEvent: MouseEvent) => {
+    const handlePointerMove = (moveEvent: PointerEvent) => {
       if (!isDraggingVertical.current || !container || !verticalDivider) {
         return;
       }
@@ -158,12 +172,11 @@ export function useResizablePanels() {
       applyVertical(container, verticalDivider, percentage);
     };
 
-    const handleMouseUp = () => {
+    const handlePointerUp = () => {
       if (isDraggingVertical.current) {
         isDraggingVertical.current = false;
         setBodyDragStyles("", "");
-        document.removeEventListener("mousemove", handleMouseMove);
-        document.removeEventListener("mouseup", handleMouseUp);
+        removeDragListeners(handlePointerMove, handlePointerUp);
         activeListenersRef.current.vertical = undefined;
         if (latestPercentage !== null) {
           writeStoredSizes({ verticalPercentage: latestPercentage });
@@ -172,13 +185,12 @@ export function useResizablePanels() {
     };
 
     // Store listeners for cleanup
-    activeListenersRef.current.vertical = { move: handleMouseMove, up: handleMouseUp };
+    activeListenersRef.current.vertical = { move: handlePointerMove, up: handlePointerUp };
 
-    document.addEventListener("mousemove", handleMouseMove);
-    document.addEventListener("mouseup", handleMouseUp);
+    addDragListeners(handlePointerMove, handlePointerUp);
   };
 
-  const handleHorizontalMouseDown = (e: React.MouseEvent) => {
+  const handleHorizontalPointerDown = (e: React.PointerEvent) => {
     e.preventDefault();
     isDraggingHorizontal.current = true;
     setBodyDragStyles("row-resize", "none");
@@ -188,7 +200,7 @@ export function useResizablePanels() {
 
     let latestPixels: number | null = null;
 
-    const handleMouseMove = (moveEvent: MouseEvent) => {
+    const handlePointerMove = (moveEvent: PointerEvent) => {
       if (!isDraggingHorizontal.current || !container || !horizontalDivider) {
         return;
       }
@@ -204,12 +216,11 @@ export function useResizablePanels() {
       }
     };
 
-    const handleMouseUp = () => {
+    const handlePointerUp = () => {
       if (isDraggingHorizontal.current) {
         isDraggingHorizontal.current = false;
         setBodyDragStyles("", "");
-        document.removeEventListener("mousemove", handleMouseMove);
-        document.removeEventListener("mouseup", handleMouseUp);
+        removeDragListeners(handlePointerMove, handlePointerUp);
         activeListenersRef.current.horizontal = undefined;
         if (latestPixels !== null) {
           writeStoredSizes({ horizontalPixels: latestPixels });
@@ -218,34 +229,33 @@ export function useResizablePanels() {
     };
 
     // Store listeners for cleanup
-    activeListenersRef.current.horizontal = { move: handleMouseMove, up: handleMouseUp };
+    activeListenersRef.current.horizontal = { move: handlePointerMove, up: handlePointerUp };
 
-    document.addEventListener("mousemove", handleMouseMove);
-    document.addEventListener("mouseup", handleMouseUp);
+    addDragListeners(handlePointerMove, handlePointerUp);
   };
 
   return {
     containerRef,
     verticalDividerRef,
     horizontalDividerRef,
-    handleVerticalMouseDown,
-    handleHorizontalMouseDown
+    handleVerticalPointerDown,
+    handleHorizontalPointerDown
   };
 }
 
 export const Resizer = React.forwardRef<
   HTMLButtonElement,
   {
-    handleMouseDown: (e: React.MouseEvent<HTMLButtonElement>) => void;
+    handlePointerDown: (e: React.PointerEvent<HTMLButtonElement>) => void;
     direction: Direction;
     className?: string;
     style?: React.CSSProperties;
   }
->(({ handleMouseDown, direction, className = "", style = {} }, ref) => {
+>(({ handlePointerDown, direction, className = "", style = {} }, ref) => {
   return (
     <button
       ref={ref}
-      onMouseDown={handleMouseDown}
+      onPointerDown={handlePointerDown}
       className={assembleClassNames(
         className,
         direction === "vertical" ? styles.cursorColResize : styles.cursorRowResize
