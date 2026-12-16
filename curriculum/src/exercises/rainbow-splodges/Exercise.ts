@@ -2,6 +2,11 @@ import { DrawExercise, hexToHsl } from "../../exercise-categories/draw";
 import { Circle } from "../../exercise-categories/draw/shapes";
 import metadata from "./metadata.json";
 
+// A circle counts as touching an edge if it comes within this distance of it
+// (out of a 100 wide canvas). With random positions, requiring an exact touch
+// failed correct solutions about 1.9% of the time.
+export const EDGE_TOUCH_TOLERANCE = 2;
+
 export class RainbowSplodgesExercise extends DrawExercise {
   protected get slug() {
     return metadata.slug;
@@ -30,9 +35,11 @@ export class RainbowSplodgesExercise extends DrawExercise {
   }
 
   public checkCirclesTouchEdges(): boolean {
+    const near = (low: number, high: number) => low <= EDGE_TOUCH_TOLERANCE || high >= 100 - EDGE_TOUCH_TOLERANCE;
+
     return (
-      this.circles.some((c) => c.cx - c.radius <= 0 || c.cx + c.radius >= 100) &&
-      this.circles.some((c) => c.cy - c.radius <= 0 || c.cy + c.radius >= 100)
+      this.circles.some((c) => near(c.cx - c.radius, c.cx + c.radius)) &&
+      this.circles.some((c) => near(c.cy - c.radius, c.cy + c.radius))
     );
   }
 
