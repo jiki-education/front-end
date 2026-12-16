@@ -248,6 +248,10 @@ Custom Worker wrapper (`worker-wrapper.js`) implements Cloudflare Cache API for 
   and their curriculum/content symlinks (e.g. `exercise-assets`). Neither is handled
   by this wrapper.
 
+**Flight Requests**:
+
+When Next's client router navigates or prefetches, it requests flight data (`text/x-component`) from the page's own URL and marks the request with the `RSC`, `Next-Router-Prefetch`, `Next-Router-State-Tree` or `Next-Router-Segment-Prefetch` header. Next removes those headers before middleware runs, so `middleware.ts` treats these requests as documents and would give them the public header on a cacheable route. The worker wrapper sees the original request. If any of those headers is present (`isFlightRequest` in `lib/cache/flight-requests.ts`), it skips the edge cache and sets `Cache-Control: private, no-store` on the response. Middleware has to keep running for these requests, because client-side navigations need its locale rewrites and headers. `pnpm test:production` checks the headers on a local worker (see `testing.md`).
+
 **Cache Key Generation**:
 
 - Includes pathname and locale

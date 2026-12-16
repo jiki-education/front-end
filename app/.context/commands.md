@@ -25,6 +25,10 @@
 - `pnpm test:e2e:debug` - Run Playwright tests in debug mode
 - `pnpm test:e2e auth-flows.test.ts network-error.test.ts` - Run specific test files
 
+### Production Tests
+
+- `pnpm test:production` - Build the app with OpenNext, serve it with `wrangler dev` on port 3082 and run `tests/production/` against it. The build writes to `.next`, so stop any dev server running in the same checkout first (see `testing.md`)
+
 ### Setup
 
 - `pnpm exec playwright install chromium` - Install Chromium browser for Playwright E2E tests (required after fresh clone)

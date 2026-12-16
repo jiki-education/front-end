@@ -28,7 +28,10 @@ export async function originUrl(path: string): Promise<string> {
  */
 export async function assetsUrl(path: string): Promise<string> {
   if (process.env.NODE_ENV === "production") {
-    return `${ASSETS_HOST}${path}`;
+    // `pnpm test:production` runs the build on a local worker before its assets
+    // are uploaded, so it points ASSETS_HOST at that worker, which serves the
+    // same files.
+    return `${process.env.ASSETS_HOST ?? ASSETS_HOST}${path}`;
   }
   return originUrl(path);
 }

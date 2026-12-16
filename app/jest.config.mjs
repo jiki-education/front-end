@@ -21,7 +21,7 @@ const customJestConfig = {
     "^marked$": "<rootDir>/__mocks__/marked.js"
   },
   testMatch: ["<rootDir>/tests/**/*.test.{js,jsx,ts,tsx}"],
-  testPathIgnorePatterns: ["<rootDir>/tests/e2e/"]
+  testPathIgnorePatterns: ["<rootDir>/tests/e2e/", "<rootDir>/tests/production/"]
 };
 
 // next/jest builds transformIgnorePatterns itself (ignoring node_modules). next-intl

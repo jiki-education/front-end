@@ -6,6 +6,7 @@ The project uses two testing approaches:
 
 - **Unit/Integration Tests**: Jest with React Testing Library for component and logic testing
 - **E2E Tests**: Playwright for full browser automation testing
+- **Production Tests**: Playwright requests against a production build served by a local Cloudflare worker
 
 ## Test Structure
 
@@ -66,6 +67,13 @@ await expect(page.locator("div")).toBeVisible();
 - If a test needs longer timeouts, it indicates a performance problem to fix
 - Prevents slow, unreliable tests that mask real issues
 - Simplifies test maintenance
+
+### Production Tests
+
+- **Location**: `tests/production/`
+- **Config**: `playwright.production.config.ts`
+
+Some behaviour exists only in a production build on Cloudflare, such as the cache headers (`next dev` always sends `no-store`, and `worker-wrapper.js` only runs on a worker). `pnpm test:production` builds the app with OpenNext, serves it with `wrangler dev` on port 3082, and runs these tests against it. The build writes to `.next`, so stop any dev server running in the same checkout first, or run it from a separate worktree. The config sets `ASSETS_HOST` to the local worker, because a branch's catalogs and other content files are not on `assets.jiki.io` until it deploys.
 
 ## Configuration
 
@@ -183,6 +191,12 @@ pnpm test:e2e:report       # View HTML report
 
 # Run specific test files
 pnpm test:e2e auth-flows.test.ts network-error.test.ts
+```
+
+### Production Tests
+
+```bash
+pnpm test:production   # Build with OpenNext, serve on a local worker, check the headers
 ```
 
 ### All Tests
