@@ -226,19 +226,32 @@ Custom Worker wrapper (`worker-wrapper.js`) implements Cloudflare Cache API for 
 
 1. Worker wrapper intercepts requests before OpenNext worker
 2. Checks if route is cacheable and user is unauthenticated
-3. Returns cached response if available (cache hit)
-4. On cache miss, delegates to OpenNext and caches the response
+3. Returns cached response if available (cache hit), with the `Cache-Control` it was stored with
+4. On cache miss, delegates to OpenNext and caches the response without its `Set-Cookie` headers.
+   The visitor who caused the render still receives them.
+
+**What Is Stored**: a response is stored if the request is a `GET` whose query params are all in
+the cache key, and the response is a successful `text/html` document marked `public`. A visitor
+with other query params (such as UTM tags) is served a stored page if there is one, but their
+own render is not stored, because Next embeds the full query string in the HTML. `HEAD`, `POST`
+and RSC requests skip the cache.
+
+**Writing a cacheable page**: its HTML goes to every logged-out visitor with the same cache key,
+until the entry expires. Anything that varies by visitor (cookies, country, prices, referer) has to be
+loaded in the browser, and any query param read on the server has to be added to
+`ALLOWED_PARAMS`. Content published to R2 without a deploy (translations) reaches a stored page
+when its entry expires (about 10 minutes) or at the next deploy. A browser may keep its own copy
+for up to 10 minutes as well, less any time given in the `Age` header.
 
 **Cache Strategy**:
 
-- **Worker Cache API TTL**: 1 day (86400 seconds) - includes deploy ID for auto-invalidation
-- **Cache-Control Headers**: 10 minutes (600 seconds) - for CDN/zone cache without deploy ID awareness
+- **TTL**: the page's own `Cache-Control`, set in `middleware.ts` to 10 minutes (600 seconds). It
+  applies to the stored copy and to browsers.
 - **Cached Routes** (unauthenticated only):
   - Landing page (`/`)
   - Blog routes (`/blog`, `/blog/*`, `/[locale]/blog/*`)
-  - Article routes (`/help/*`, `/[locale]/help/*`)
-  - Concept routes (`/concepts/*`)
-  - Unsubscribe pages (`/unsubscribe/*`)
+  - Every other route in `PUBLIC_SECTIONS` and `PUBLIC_PAGES` (`lib/i18n/config.ts`), with or
+    without a locale prefix (see `isCacheableRoute`)
 - **Static Assets**: `/_next/*`, the content-hashed cache trees
   (`/static/{i18n,exercises,concepts,content}/*`), and the fingerprinted asset tree
   (`/static/hashed/*` — CSS-referenced assets, images, sounds, icons, all via
@@ -251,12 +264,12 @@ Custom Worker wrapper (`worker-wrapper.js`) implements Cloudflare Cache API for 
 **Cache Key Generation**:
 
 - Includes pathname and locale
-- Allows only `page` and `criteria` query parameters (all others stripped)
+- Allows only `page`, `tag` and `criteria` query parameters (all others stripped)
 - Includes deploy ID (git SHA) for automatic invalidation on deploy
 
 **Cache Invalidation**:
 
-- Worker Cache: Automatic on deployment (deploy ID in cache key) + 1 day TTL
+- Worker Cache: Automatic on deployment (deploy ID in cache key) + 10 minute TTL
 - CDN/Zone Cache: 10 minutes TTL (no deploy ID awareness)
 - Production-only (cache disabled in development/preview)
 

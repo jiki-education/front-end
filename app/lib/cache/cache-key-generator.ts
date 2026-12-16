@@ -2,7 +2,7 @@
  * Cache key generator for Cloudflare Workers Cache API
  *
  * Generates normalized cache keys with:
- * - Allowlisted query parameters (page, criteria)
+ * - Allowlisted query parameters (page, tag, criteria)
  * - Deploy ID (git SHA) for automatic invalidation on deploy
  * - Locale bucket (the banner language this request would render, or "none") so
  *   the locale-mismatch banner never poisons another language's cached HTML
@@ -14,7 +14,7 @@ import { readCookie } from "@/lib/cookies";
 import { LOCALE_PREF_COOKIE_NAME } from "@/lib/i18n/config";
 import { localeCacheBucket } from "@/lib/i18n/localeBanner";
 
-const ALLOWED_PARAMS = new Set(["page", "criteria"]);
+const ALLOWED_PARAMS = new Set(["page", "tag", "criteria"]);
 
 /**
  * Check if a query parameter is allowed in cache keys
@@ -24,9 +24,20 @@ export function isAllowedParam(key: string): boolean {
 }
 
 /**
+ * Check whether every query param is part of the cache key
+ *
+ * Next embeds the full query string in the HTML it renders, so a page rendered
+ * with a param outside the allowlist (an ad click ID, say) must not be stored
+ * under a key shared with visitors who arrived without it.
+ */
+export function hasOnlyAllowedParams(searchParams: URLSearchParams): boolean {
+  return [...searchParams.keys()].every(isAllowedParam);
+}
+
+/**
  * Normalize search params by filtering and sorting
  *
- * Only includes allowlisted params (page, criteria) and sorts them
+ * Only includes allowlisted params (page, tag, criteria) and sorts them
  * alphabetically for consistent cache keys.
  */
 export function normalizeSearchParams(searchParams: URLSearchParams): string {
@@ -70,7 +81,7 @@ const LANG_PARAM = "__lang";
  *
  * Components:
  * - Origin and pathname (preserves locale)
- * - Normalized query params (page, criteria)
+ * - Normalized query params (page, tag, criteria)
  * - Deploy ID (git SHA)
  * - Locale bucket (the banner's offered language: "en" | "hu" | "none")
  *
